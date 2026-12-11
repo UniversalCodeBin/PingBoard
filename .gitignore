@@ -9,3 +9,13 @@ coverage/
 .DS_Store
 .vscode/
 .idea/
+
+# AI Blueprint local workflow files
+.agents/
+.claude/
+blueprint/
+CLAUDE.md
+
+# Local reference files
+PingBoard-skills/
+PingBoard-skills.zip

@@ -1,0 +1,57 @@
+# PingBoard
+
+Self-hosted API uptime monitor. Register the HTTP endpoints you depend on, check them on a schedule, record status and response time, and get incidents opened and resolved automatically, with a dashboard for uptime, latency and open incidents.
+
+Stack: MongoDB (Mongoose), Express and Node.js (`server/`), React with Vite (`client/`).
+
+## Commands
+
+Run from the project root.
+
+- API dev server: `npm run dev --prefix server` (http://localhost:5000)
+- Client dev server: `npm run dev --prefix client` (http://localhost:5173)
+- API production start: `npm start --prefix server`
+- Client build: `npm run build --prefix client`
+- Lint: `npm run lint --prefix server` and `npm run lint --prefix client`
+- Health check: `GET /api/health`
+
+`client/` is not scaffolded yet, so the client commands do not exist yet.
+
+## Server setup
+
+Requires Node.js and a reachable MongoDB (local, Docker, or an Atlas free cluster).
+
+```bash
+cd server
+npm install
+cp .env.example .env   # set MONGODB_URI and JWT_SECRET
+npm run dev
+```
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `MONGODB_URI` | yes | | MongoDB connection string |
+| `JWT_SECRET` | yes | | Secret used to sign auth tokens |
+| `JWT_EXPIRES_IN` | no | `7d` | Token lifetime |
+| `PORT` | no | `5000` | API port |
+| `CLIENT_ORIGIN` | no | `http://localhost:5173` | Origin allowed by CORS |
+| `NODE_ENV` | no | `development` | Runtime environment |
+
+## Auth API
+
+Errors use `{ "error": { "message": "...", "details": [...] } }`. Passwords must be 8 to 72 bytes.
+
+```bash
+# Register (201 -> { token, user }); duplicate email returns 409
+curl -X POST http://localhost:5000/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"password123"}'
+
+# Login (200 -> { token, user }); bad credentials return 401
+curl -X POST http://localhost:5000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"password123"}'
+
+# Current user (200 -> { user }); missing or invalid token returns 401
+curl http://localhost:5000/api/auth/me -H 'Authorization: Bearer <token>'
+```
