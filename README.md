@@ -81,7 +81,14 @@ Fields (numbers must be JSON integers, not strings):
 | `intervalSeconds` | 30 to 86400 | `60` |
 | `timeoutMs` | 1000 to 30000 | `10000` |
 
-`active`, `consecutiveFailures`, `lastCheckedAt` and `owner` are server-controlled and ignored if sent. Private and loopback URL blocking and a per-user monitor limit are not enforced yet.
+`active`, `consecutiveFailures`, `lastCheckedAt` and `owner` are server-controlled and ignored if sent.
+
+### URL safety and limits
+
+- A monitor URL is rejected with 400 (`details[0].field` is `url`) when its host is, or resolves to, a private, loopback, link-local, carrier-grade NAT, multicast or reserved address, or a cloud-metadata address such as `169.254.169.254`. This covers `localhost`, IPv6 (`::1`, `fc00::/7`, `fe80::/10`) and IPv4-mapped IPv6. A hostname is blocked if any of its DNS answers is blocked.
+- The check runs on create, and on edit when `url` changes. A hostname that does not resolve is accepted.
+- A user can own at most 20 monitors (paused ones count); creating more returns 409.
+- Limitation: the check is a snapshot at write time. The check engine must validate again right before each request (DNS can change after creation).
 
 ```bash
 curl -X POST http://localhost:5000/api/monitors \

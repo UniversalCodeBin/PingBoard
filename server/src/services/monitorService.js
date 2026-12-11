@@ -1,5 +1,8 @@
 import Monitor from "../models/Monitor.js";
 import HttpError from "../utils/HttpError.js";
+import { assertPublicUrl } from "./ssrfService.js";
+
+const MAX_MONITORS_PER_USER = 20;
 
 function notFound() {
   return new HttpError(404, "Monitor not found");
@@ -10,7 +13,11 @@ function orFail(monitor) {
   return monitor;
 }
 
-export function createMonitor(ownerId, data) {
+export async function createMonitor(ownerId, data) {
+  if ((await Monitor.countDocuments({ owner: ownerId })) >= MAX_MONITORS_PER_USER) {
+    throw new HttpError(409, `Monitor limit reached (${MAX_MONITORS_PER_USER} per user)`);
+  }
+  await assertPublicUrl(data.url);
   return Monitor.create({ ...data, owner: ownerId });
 }
 
@@ -23,6 +30,7 @@ export async function getMonitor(ownerId, id) {
 }
 
 export async function updateMonitor(ownerId, id, data) {
+  if (data.url !== undefined) await assertPublicUrl(data.url);
   const monitor = await Monitor.findOneAndUpdate(
     { _id: id, owner: ownerId },
     { $set: data },
