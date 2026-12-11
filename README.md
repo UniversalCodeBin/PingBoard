@@ -55,3 +55,36 @@ curl -X POST http://localhost:5000/api/auth/login \
 # Current user (200 -> { user }); missing or invalid token returns 401
 curl http://localhost:5000/api/auth/me -H 'Authorization: Bearer <token>'
 ```
+
+## Monitors API
+
+All routes require `Authorization: Bearer <token>` and only ever touch the caller's own monitors. A monitor owned by someone else, a missing id and a malformed id all return the same 404.
+
+| Route | Success | Errors |
+| --- | --- | --- |
+| `POST /api/monitors` | 201 `{ monitor }` | 400, 401 |
+| `GET /api/monitors` | 200 `{ monitors }`, newest first | 401 |
+| `GET /api/monitors/:id` | 200 `{ monitor }` | 401, 404 |
+| `PATCH /api/monitors/:id` | 200 `{ monitor }`; at least one editable field required | 400, 401, 404 |
+| `DELETE /api/monitors/:id` | 204 | 401, 404 |
+| `POST /api/monitors/:id/pause` | 200 `{ monitor }` with `active: false` | 401, 404 |
+| `POST /api/monitors/:id/resume` | 200 `{ monitor }` with `active: true` | 401, 404 |
+
+Fields (numbers must be JSON integers, not strings):
+
+| Field | Rule | Default |
+| --- | --- | --- |
+| `name` | required, 1 to 100 characters | |
+| `url` | required, `http` or `https` URL, at most 2048 characters | |
+| `method` | `GET`, `HEAD` or `POST` | `GET` |
+| `expectedStatus` | 100 to 599 | `200` |
+| `intervalSeconds` | 30 to 86400 | `60` |
+| `timeoutMs` | 1000 to 30000 | `10000` |
+
+`active`, `consecutiveFailures`, `lastCheckedAt` and `owner` are server-controlled and ignored if sent. Private and loopback URL blocking and a per-user monitor limit are not enforced yet.
+
+```bash
+curl -X POST http://localhost:5000/api/monitors \
+  -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  -d '{"name":"Orders API","url":"https://api.example.com/health"}'
+```
