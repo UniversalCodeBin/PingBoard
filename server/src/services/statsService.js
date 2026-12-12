@@ -36,12 +36,17 @@ function shapeSummary(row) {
   };
 }
 
-/** Uptime %, avg and p95 latency, plus a bucketed time series for one monitor. */
-export async function monitorStats(monitorId, rangeKey) {
+/**
+ * Uptime %, avg and p95 latency, plus a bucketed time series for one monitor.
+ * The window is [since, until): `until` defaults to now and `since` to `until` minus the preset range,
+ * which also sets the series bucket size.
+ */
+export async function monitorStats(monitorId, rangeKey, { from, to } = {}) {
   const range = RANGES[rangeKey];
-  const since = new Date(Date.now() - range.ms);
+  const until = to ?? new Date();
+  const since = from ?? new Date(until.getTime() - range.ms);
   const [result] = await Check.aggregate([
-    { $match: { monitor: oid(monitorId), createdAt: { $gte: since } } },
+    { $match: { monitor: oid(monitorId), createdAt: { $gte: since, $lt: until } } },
     {
       $facet: {
         summary: [summaryGroup(null)],
@@ -55,6 +60,7 @@ export async function monitorStats(monitorId, rangeKey) {
   return {
     range: rangeKey,
     since,
+    until,
     ...shapeSummary(result.summary[0]),
     series: result.series.map((row) => ({ t: row._id, ...shapeSummary(row) })),
   };

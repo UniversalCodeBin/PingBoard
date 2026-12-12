@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { disableStatusPage, enableStatusPage, getStatusPage } from "../api/statusPage.js";
-import { ErrorNote, Loading } from "../components/Feedback.jsx";
+import { ErrorNote, Loading, Notice } from "../components/Feedback.jsx";
 import { useAuth } from "../hooks/useAuth.jsx";
 import { useResource } from "../hooks/useResource.js";
 
@@ -11,19 +11,23 @@ export default function StatusPageSettings() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const linkRef = useRef(null);
 
   if (!data) return loading ? <Loading label="Loading status page" /> : <ErrorNote error={error} onRetry={reload} />;
 
   const page = override ?? data.statusPage;
   const link = page.enabled ? `${window.location.origin}/status/${page.slug}` : null;
 
-  async function act(fn) {
+  async function act(fn, success) {
     setBusy(true);
     setActionError(null);
     setCopied(false);
+    setNotice(null);
     try {
       const { statusPage } = await fn();
       setOverride(statusPage);
+      setNotice(success);
     } catch (err) {
       setActionError(err);
     } finally {
@@ -31,13 +35,25 @@ export default function StatusPageSettings() {
     }
   }
 
+  function copyBySelection() {
+    const range = document.createRange();
+    range.selectNodeContents(linkRef.current);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return document.execCommand("copy");
+  }
+
   async function copy() {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(link);
-      setCopied(true);
+      ok = true;
     } catch {
-      setCopied(false);
+      ok = copyBySelection();
     }
+    setCopied(ok);
+    setActionError(ok ? null : new Error("Couldn't copy the link. It is selected, so press Ctrl+C or Cmd+C."));
   }
 
   return (
@@ -52,6 +68,7 @@ export default function StatusPageSettings() {
         </div>
       </header>
       <ErrorNote error={actionError} />
+      <Notice message={notice} />
 
       <section className="panel" aria-labelledby="sp-heading">
         <h2 id="sp-heading">{page.enabled ? "Your page is public" : "Your page is off"}</h2>
@@ -59,7 +76,7 @@ export default function StatusPageSettings() {
           <>
             <p className="muted">Anyone with this link can see it. Rotate the link to cut off people who have the old one.</p>
             <div className="link-box">
-              <code>{link}</code>
+              <code ref={linkRef}>{link}</code>
               <button type="button" className="btn" onClick={copy}>
                 {copied ? "Copied" : "Copy link"}
               </button>
@@ -75,11 +92,11 @@ export default function StatusPageSettings() {
                 type="button"
                 className="btn"
                 disabled={busy}
-                onClick={() => window.confirm("Make a new link? The current one stops working.") && act(() => enableStatusPage(true))}
+                onClick={() => window.confirm("Make a new link? The current one stops working.") && act(() => enableStatusPage(true), "New link created. The old link no longer works.")}
               >
                 Rotate link
               </button>
-              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act(disableStatusPage)}>
+              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act(disableStatusPage, "Status page turned off. Its link no longer works.")}>
                 Turn off
               </button>
             </div>
@@ -88,7 +105,7 @@ export default function StatusPageSettings() {
           <>
             <p className="muted">Turn it on to get a private link. Paused monitors are left off the page.</p>
             <div className="form-actions">
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act(() => enableStatusPage(false))}>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act(() => enableStatusPage(false), "Status page turned on. Share the link below.")}>
                 Turn on status page
               </button>
             </div>

@@ -29,6 +29,7 @@ const checkSchema = new mongoose.Schema(
 );
 
 checkSchema.index({ monitor: 1, createdAt: -1 });
+checkSchema.index({ owner: 1, createdAt: -1 });
 checkSchema.index({ createdAt: 1 }, { expireAfterSeconds: CHECK_RETENTION_SECONDS });
 
 export default mongoose.model("Check", checkSchema);

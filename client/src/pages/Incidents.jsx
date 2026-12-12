@@ -14,19 +14,24 @@ const STATUSES = [
   { value: "resolved", label: "Resolved" },
 ];
 
+const PAGE_SIZE = 10;
+
 function NoteForm({ incidentId, onAdded }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [added, setAdded] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (!text.trim()) return;
     setBusy(true);
     setError(null);
+    setAdded(false);
     try {
       const { incident } = await addNote(incidentId, text.trim());
       setText("");
+      setAdded(true);
       onAdded(incident);
     } catch (err) {
       setError(err);
@@ -55,6 +60,9 @@ function NoteForm({ incidentId, onAdded }) {
           {error.message}
         </p>
       )}
+      <p className="visually-hidden" role="status">
+        {added ? "Note added." : ""}
+      </p>
     </form>
   );
 }
@@ -99,19 +107,34 @@ export default function Incidents() {
   const status = params.get("status") ?? "";
   const monitor = params.get("monitor") ?? "";
   const [edited, setEdited] = useState({});
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const incidents = useResource(() => listIncidents({ status, monitor }), `incidents:${status}:${monitor}`, { refreshMs: 30000 });
   const monitors = useResource(listMonitors, "monitors");
 
   const update = (key, value) => {
+    setPage(1);
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
   };
 
-  const items = (incidents.data?.incidents ?? []).map((i) => edited[i.id] ?? i);
+  const needle = query.trim().toLowerCase();
+  const items = (incidents.data?.incidents ?? [])
+    .map((i) => edited[i.id] ?? i)
+    .filter(
+      (i) =>
+        !needle ||
+        i.monitorName.toLowerCase().includes(needle) ||
+        (i.cause ?? "").toLowerCase().includes(needle) ||
+        i.notes.some((n) => n.text.toLowerCase().includes(needle)),
+    );
   const openCount = items.filter((i) => i.status === "open").length;
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const visible = items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
   return (
     <div className="page">
@@ -138,6 +161,18 @@ export default function Incidents() {
             ))}
           </select>
         </label>
+        <label className="search">
+          <span className="visually-hidden">Search incidents</span>
+          <input
+            type="search"
+            placeholder="Search by monitor, cause or note"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
       </div>
 
       {!incidents.data &&
@@ -150,7 +185,7 @@ export default function Incidents() {
               : `${items.length} incident${items.length === 1 ? "" : "s"}${openCount ? `, ${openCount} ongoing` : ""}.`}
           </p>
           <ol className="timeline">
-            {items.map((incident) => (
+            {visible.map((incident) => (
               <IncidentItem
                 key={incident.id}
                 incident={incident}
@@ -158,6 +193,19 @@ export default function Incidents() {
               />
             ))}
           </ol>
+          {pageCount > 1 && (
+            <nav className="pager" aria-label="Incident pages">
+              <button type="button" className="btn btn-quiet" disabled={current === 1} onClick={() => setPage(current - 1)}>
+                Previous
+              </button>
+              <span className="num" aria-live="polite">
+                Page {current} of {pageCount}
+              </span>
+              <button type="button" className="btn btn-quiet" disabled={current === pageCount} onClick={() => setPage(current + 1)}>
+                Next
+              </button>
+            </nav>
+          )}
         </>
       )}
     </div>

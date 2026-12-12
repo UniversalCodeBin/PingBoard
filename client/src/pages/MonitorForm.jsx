@@ -4,7 +4,7 @@ import { createMonitor, getMonitor, updateMonitor } from "../api/monitors.js";
 import Field, { fieldErrors } from "../components/Field.jsx";
 import { ErrorNote, Loading } from "../components/Feedback.jsx";
 
-const DEFAULTS = { name: "", url: "https://", method: "GET", expectedStatus: 200, intervalSeconds: 60, timeoutMs: 10000 };
+const DEFAULTS = { name: "", url: "", method: "GET", expectedStatus: 200, intervalSeconds: 60, timeoutMs: 10000 };
 
 const INTERVALS = [
   [30, "30 seconds"],
@@ -27,9 +27,17 @@ export default function MonitorForm() {
 
   useEffect(() => {
     if (!editing) return;
+    let cancelled = false;
     getMonitor(id)
-      .then(({ monitor }) => setValues(monitor))
-      .catch(setLoadError);
+      .then(({ monitor }) => {
+        if (!cancelled) setValues(monitor);
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [editing, id]);
 
   const set = (key) => (event) => setValues((prev) => ({ ...prev, [key]: event.target.value }));
@@ -48,7 +56,7 @@ export default function MonitorForm() {
     };
     try {
       const { monitor } = editing ? await updateMonitor(id, body) : await createMonitor(body);
-      navigate(`/monitors/${monitor.id}`);
+      navigate(`/monitors/${monitor.id}`, { state: { notice: editing ? "Changes saved." : "Monitor added." } });
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -81,7 +89,7 @@ export default function MonitorForm() {
           {(props) => <input {...props} required maxLength={100} value={values.name} onChange={set("name")} placeholder="Payments API" />}
         </Field>
         <Field label="URL" hint="Public http or https address. Private and local addresses are blocked." error={errors.url}>
-          {(props) => <input {...props} type="url" required inputMode="url" value={values.url} onChange={set("url")} />}
+          {(props) => <input {...props} type="url" required inputMode="url" placeholder="https://api.example.com/health" value={values.url} onChange={set("url")} />}
         </Field>
         <div className="form-grid">
           <Field label="Method" error={errors.method}>

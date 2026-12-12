@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import User from "../models/User.js";
 import HttpError from "../utils/HttpError.js";
+import { recordActivity } from "./activityService.js";
 import { dashboard } from "./statsService.js";
 
 const newSlug = () => crypto.randomBytes(12).toString("base64url");
@@ -14,14 +15,17 @@ export async function getSettings(ownerId) {
 export async function enable(ownerId, { rotate = false } = {}) {
   const user = await User.findById(ownerId);
   if (!user.statusSlug || rotate) {
+    const rotated = Boolean(user.statusSlug);
     user.statusSlug = newSlug();
     await user.save();
+    await recordActivity(ownerId, rotated ? "statusPage.rotated" : "statusPage.enabled");
   }
   return { enabled: true, slug: user.statusSlug };
 }
 
 export async function disable(ownerId) {
-  await User.updateOne({ _id: ownerId }, { $unset: { statusSlug: 1 } });
+  const { modifiedCount } = await User.updateOne({ _id: ownerId, statusSlug: { $exists: true } }, { $unset: { statusSlug: 1 } });
+  if (modifiedCount) await recordActivity(ownerId, "statusPage.disabled");
   return { enabled: false, slug: null };
 }
 

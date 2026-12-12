@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { listIncidents } from "../api/incidents.js";
 import { checkNow, deleteMonitor, downloadChecksCsv, getMonitor, getStats, listChecks, pauseMonitor, resumeMonitor } from "../api/monitors.js";
 import { LatencyChart, UptimeChart } from "../components/Charts.jsx";
-import { ErrorNote, Loading } from "../components/Feedback.jsx";
+import { ErrorNote, Loading, Notice } from "../components/Feedback.jsx";
 import Segmented from "../components/Segmented.jsx";
 import StatusBadge, { StatusGlyph } from "../components/StatusBadge.jsx";
 import { formatAgo, formatDateTime, formatDuration, formatInterval, formatMs, formatPercent } from "../format.js";
@@ -24,6 +24,8 @@ export default function MonitorDetail() {
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [lastResult, setLastResult] = useState(null);
+  const location = useLocation();
+  const [notice, setNotice] = useState(location.state?.notice ?? null);
 
   const monitor = useResource(() => getMonitor(id), `monitor:${id}`, { refreshMs: 30000 });
   const stats = useResource(() => getStats(id, range), `stats:${id}:${range}`, { refreshMs: 60000 });
@@ -33,6 +35,7 @@ export default function MonitorDetail() {
   async function run(label, action) {
     setBusy(label);
     setActionError(null);
+    setNotice(null);
     try {
       await action();
     } catch (err) {
@@ -66,13 +69,14 @@ export default function MonitorDetail() {
   const onToggle = () =>
     run("toggle", async () => {
       await (m.active ? pauseMonitor : resumeMonitor)(id);
+      setNotice(m.active ? "Monitor paused. No checks will run until you resume it." : "Monitor resumed.");
       monitor.reload();
     });
   const onDelete = () => {
     if (!window.confirm(`Delete ${m.name}? Its checks and incidents are removed too. This can't be undone.`)) return;
     run("delete", async () => {
       await deleteMonitor(id);
-      navigate("/monitors");
+      navigate("/monitors", { state: { notice: `${m.name} deleted.` } });
     });
   };
   const onExport = () =>
@@ -84,6 +88,7 @@ export default function MonitorDetail() {
       a.download = `${m.name.replace(/[^\w-]+/g, "-").toLowerCase()}-checks.csv`;
       a.click();
       URL.revokeObjectURL(url);
+      setNotice("CSV export downloaded.");
     });
 
   return (
@@ -123,6 +128,7 @@ export default function MonitorDetail() {
       </header>
 
       <ErrorNote error={actionError} />
+      <Notice message={notice} />
       {lastResult && (
         <p className={`note ${lastResult.ok ? "note-ok" : "note-error"}`} role="status">
           <StatusGlyph state={lastResult.ok ? "up" : "down"} />

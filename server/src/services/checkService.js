@@ -3,7 +3,7 @@ import https from "node:https";
 import net from "node:net";
 import Check from "../models/Check.js";
 import { recordOutcome } from "./incidentService.js";
-import { isPublicAddress, safeLookup } from "./ssrfService.js";
+import { isPublicAddress, safeLookup } from "./urlSafetyService.js";
 
 const USER_AGENT = "PingBoard/1.0 (+uptime monitor)";
 const ERROR_MAX = 500;

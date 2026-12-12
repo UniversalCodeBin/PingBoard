@@ -6,6 +6,7 @@ import requireAuth from "../middleware/auth.js";
 import { apiLimiter, authLimiter, publicLimiter } from "../middleware/rateLimits.js";
 import validate from "../middleware/validate.js";
 import HttpError from "../utils/HttpError.js";
+import activityRoutes from "./activityRoutes.js";
 import authRoutes from "./authRoutes.js";
 import incidentRoutes from "./incidentRoutes.js";
 import monitorRoutes from "./monitorRoutes.js";
@@ -29,6 +30,7 @@ router.use("/auth", authLimiter, authRoutes);
 router.use(apiLimiter);
 router.use("/monitors", monitorRoutes);
 router.use("/incidents", incidentRoutes);
+router.use("/activity", activityRoutes);
 router.get("/dashboard", requireAuth, dashboardController.summary);
 router.get("/status-page", requireAuth, dashboardController.getStatusPage);
 router.put(

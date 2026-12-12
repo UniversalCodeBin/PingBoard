@@ -7,6 +7,7 @@ const LINKS = [
   { to: "/", label: "Overview", end: true, icon: "M3 12h4l2-6 4 12 2-6h6" },
   { to: "/monitors", label: "Monitors", icon: "M4 5h16v10H4zM9 19h6M12 15v4" },
   { to: "/incidents", label: "Incidents", icon: "M12 4 21 19H3zM12 10v4M12 17v.5" },
+  { to: "/activity", label: "Activity", icon: "M4 6h16M4 12h16M4 18h10" },
   { to: "/status-page", label: "Status page", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" },
 ];
 

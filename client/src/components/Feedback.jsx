@@ -12,6 +12,15 @@ export function ErrorNote({ error, onRetry }) {
   );
 }
 
+export function Notice({ message }) {
+  if (!message) return null;
+  return (
+    <p className="note note-ok" role="status">
+      {message}
+    </p>
+  );
+}
+
 export function Loading({ label = "Loading" }) {
   return (
     <div className="loading" role="status">

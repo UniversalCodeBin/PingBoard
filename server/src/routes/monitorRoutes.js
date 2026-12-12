@@ -43,7 +43,7 @@ function fieldRules({ requireNameAndUrl }) {
       .custom(lengthBetween(1, URL_MAX))
       .withMessage(`url must be at most ${URL_MAX} characters`)
       .bail()
-      .isURL({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
+      .isURL({ protocols: ["http", "https"], require_protocol: true, require_tld: true })
       .withMessage("url must be a valid http or https URL"),
   ];
   const rest = [

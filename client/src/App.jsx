@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { Loading } from "./components/Feedback.jsx";
 import Layout from "./components/Layout.jsx";
 import { useAuth } from "./hooks/useAuth.jsx";
+import Activity from "./pages/Activity.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Incidents from "./pages/Incidents.jsx";
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="monitors/:id" element={<Suspense fallback={<Loading label="Loading monitor" />}><MonitorDetail /></Suspense>} />
           <Route path="monitors/:id/edit" element={<MonitorForm />} />
           <Route path="incidents" element={<Incidents />} />
+          <Route path="activity" element={<Activity />} />
           <Route path="status-page" element={<StatusPageSettings />} />
         </Route>
         <Route path="*" element={<NotFound />} />

@@ -4,6 +4,7 @@ import Check from "../models/Check.js";
 import Incident, { NOTES_PER_INCIDENT_MAX } from "../models/Incident.js";
 import Monitor from "../models/Monitor.js";
 import HttpError from "../utils/HttpError.js";
+import { recordActivity } from "./activityService.js";
 
 const notFound = () => new HttpError(404, "Incident not found");
 
@@ -36,6 +37,7 @@ export async function recordOutcome(monitor, result, at = new Date(), threshold 
       open.resolvedAt = at;
       open.durationMs = at.getTime() - open.startedAt.getTime();
       await open.save();
+      await recordActivity(open.owner, "incident.resolved", updated);
     }
     return updated;
   }
@@ -56,6 +58,7 @@ export async function recordOutcome(monitor, result, at = new Date(), threshold 
         startedAt: await firstFailureOfStreak(monitor._id, updated.consecutiveFailures, at),
         cause: result.error,
       });
+      await recordActivity(monitor.owner, "incident.opened", updated);
     } catch (err) {
       // A concurrent check already opened it (partial unique index).
       if (err.code !== 11000) throw err;
