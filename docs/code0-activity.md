@@ -176,7 +176,7 @@ No decision about aligning the API with the spec is recorded.
 - **Small scope.** Only two Code0 sessions exist, both on 2026-12-12. The Monitor API, authentication and incident code were not written in Code0.
 - **Other tool excluded.** Work done in the Claude desktop app is out of scope here. That covers `39da2e0`, `fe06d50`, `35f87a2`, `f360265` and `ce23576`.
 - **Bundled commit.** `1fbffae` mixes Code0 work with other changes, so the commit alone does not isolate Code0's contribution.
-- **No AI attribution in git.** `AGENTS.md` forbids AI trailers, so only the transcripts link code to Code0.
+- **No AI attribution in git.** The project's agent instructions forbid AI trailers, so only the transcripts link code to Code0.
 - **Unknown author of the stats pipeline.** The transcripts do not record who wrote the original pipeline.
 - **No browser testing.** Code0 did not check any UI behavior in a browser.
 - **Transcripts are local files.** They are not tamper-proof.
