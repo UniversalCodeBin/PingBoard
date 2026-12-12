@@ -40,9 +40,7 @@ Self-hosted API uptime monitor. Register the HTTP endpoints you depend on, check
 
 ![PingBoard system architecture: React client, Express API, scheduler, MongoDB and monitored endpoints](docs/media/launchcheck_architecture_github.png)
 
-[![PingBoard launch video (50 s). Click to play.](docs/media/pingboard-launch.jpg)](docs/media/pingboard-launch.mp4)
-
-*Launch video, 50 s. Click the image to open the MP4.*
+https://github.com/user-attachments/assets/c82679ea-04c9-4b04-8239-04c9818084ae
 
 ```
 React client (Vite)  --/api (JSON, Bearer JWT)-->  Express API  -->  MongoDB
