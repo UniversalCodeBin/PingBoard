@@ -30,6 +30,6 @@ let counter = 0;
 /** Registers a fresh user and returns { token, auth } where auth is the header value. */
 export async function registerUser(request) {
   counter += 1;
-  const res = await request.post("/api/auth/register").send({ email: `user${counter}@example.com`, password: "password123" });
+  const res = await request.post("/api/auth/register").send({ name: "Test User", email: `user${counter}@example.com`, password: "password123" });
   return { token: res.body.token, user: res.body.user, auth: `Bearer ${res.body.token}` };
 }

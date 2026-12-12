@@ -13,7 +13,16 @@ const emailRule = body("email")
   .withMessage("Email must be a valid email address")
   .toLowerCase();
 
+const nameRule = body("name")
+  .isString()
+  .withMessage("Name is required")
+  .bail()
+  .trim()
+  .isLength({ min: 1, max: 100 })
+  .withMessage("Name must be 1 to 100 characters");
+
 const registerRules = [
+  nameRule,
   emailRule,
   body("password")
     .isString()

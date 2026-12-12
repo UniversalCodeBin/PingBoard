@@ -38,7 +38,7 @@ export function AuthProvider({ children }) {
       ready,
       signOut,
       signIn: (email, password) => authApi.login(email, password).then(accept),
-      signUp: (email, password) => authApi.register(email, password).then(accept),
+      signUp: (name, email, password) => authApi.register(name, email, password).then(accept),
     };
   }, [user, ready, signOut]);
 

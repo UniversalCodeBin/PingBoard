@@ -3,8 +3,8 @@ import * as authService from "../services/authService.js";
 import HttpError from "../utils/HttpError.js";
 
 export async function register(req, res) {
-  const { email, password } = matchedData(req);
-  const { token, user } = await authService.registerUser(email, password);
+  const { name, email, password } = matchedData(req);
+  const { token, user } = await authService.registerUser(name, email, password);
   res.status(201).json({ token, user });
 }
 

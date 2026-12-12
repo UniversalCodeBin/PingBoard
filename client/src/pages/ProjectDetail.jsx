@@ -9,19 +9,19 @@ import {
   listRuns,
   listTestCases,
   runProject,
-  setBugStatus,
   updateTestCase,
 } from "../api/projects.js";
 import Field, { fieldErrors } from "../components/Field.jsx";
 import { ErrorNote, Loading, Notice } from "../components/Feedback.jsx";
-import StatusBadge from "../components/StatusBadge.jsx";
-import { formatAgo, formatDateTime, formatMs } from "../format.js";
+import AnalyticsPanel from "../components/AnalyticsPanel.jsx";
+import BugSection from "../components/BugSection.jsx";
+import RunSection from "../components/RunSection.jsx";
 import { useResource } from "../hooks/useResource.js";
 
-const EMPTY_CASE = { name: "", url: "", method: "GET", expectedStatus: 200, timeoutMs: 10000 };
+const EMPTY_CASE = { name: "", steps: "", expectedResult: "", priority: "medium", url: "", method: "GET", expectedStatus: 200, timeoutMs: 10000 };
 
 function CaseForm({ projectId, editing, onDone, onCancel }) {
-  const [values, setValues] = useState(editing ?? EMPTY_CASE);
+  const [values, setValues] = useState(editing ? { ...EMPTY_CASE, ...editing, url: editing.url ?? "" } : EMPTY_CASE);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const errors = fieldErrors(error);
@@ -29,11 +29,15 @@ function CaseForm({ projectId, editing, onDone, onCancel }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     const body = {
       name: values.name,
-      url: values.url,
+      steps: values.steps,
+      expectedResult: values.expectedResult,
+      priority: values.priority,
+      ...(values.url ? { url: values.url } : {}),
       method: values.method,
       expectedStatus: Number(values.expectedStatus),
       timeoutMs: Number(values.timeoutMs),
@@ -55,8 +59,24 @@ function CaseForm({ projectId, editing, onDone, onCancel }) {
       <Field label="Name" error={errors.name}>
         {(props) => <input {...props} required maxLength={100} value={values.name} onChange={set("name")} placeholder="Login page loads" />}
       </Field>
-      <Field label="URL" hint="Public http or https address. Private and local addresses are blocked." error={errors.url}>
-        {(props) => <input {...props} type="url" required inputMode="url" value={values.url} onChange={set("url")} placeholder="https://example.com/login" />}
+      <Field label="Steps" hint="Optional. One step per line." error={errors.steps}>
+        {(props) => <textarea {...props} rows={3} value={values.steps} onChange={set("steps")} />}
+      </Field>
+      <Field label="Expected result" hint="Optional" error={errors.expectedResult}>
+        {(props) => <textarea {...props} rows={2} value={values.expectedResult} onChange={set("expectedResult")} />}
+      </Field>
+      <Field label="Priority" error={errors.priority}>
+        {(props) => (
+          <select {...props} value={values.priority} onChange={set("priority")}>
+            <option>low</option>
+            <option>medium</option>
+            <option>high</option>
+            <option>critical</option>
+          </select>
+        )}
+      </Field>
+      <Field label="URL" hint="Optional. Add a public http or https address to include this case in automated runs. Private and local addresses are blocked." error={errors.url}>
+        {(props) => <input {...props} type="url" inputMode="url" value={values.url} onChange={set("url")} placeholder="https://example.com/login" />}
       </Field>
       <div className="form-grid">
         <Field label="Method" error={errors.method}>
@@ -94,6 +114,7 @@ export default function ProjectDetail() {
   const cases = useResource(() => listTestCases(id), `cases:${id}`);
   const runs = useResource(() => listRuns(id), `runs:${id}`);
   const bugs = useResource(() => listBugs(id), `bugs:${id}`);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -117,6 +138,7 @@ export default function ProjectDetail() {
     cases.reload();
     runs.reload();
     bugs.reload();
+    setRefreshKey((n) => n + 1);
   };
 
   if (!project.data) {
@@ -125,7 +147,6 @@ export default function ProjectDetail() {
 
   const p = project.data.project;
   const testCases = cases.data?.testCases ?? [];
-  const latest = runs.data?.runs[0];
 
   const onRun = () =>
     act("run", async () => {
@@ -147,12 +168,6 @@ export default function ProjectDetail() {
       refreshAll();
     }, `${c.name} deleted.`);
   };
-  const onBug = (bug, status) =>
-    act("bug", async () => {
-      await setBugStatus(id, bug.id, status);
-      bugs.reload();
-    }, status === "resolved" ? "Bug marked resolved." : "Bug reopened.");
-
   return (
     <div className="page">
       <header className="page-head detail-head">
@@ -165,7 +180,7 @@ export default function ProjectDetail() {
         </div>
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={onRun} disabled={Boolean(busy) || testCases.length === 0}>
-            {busy === "run" ? "Running" : "Run all"}
+            {busy === "run" ? "Running" : "Run automated"}
           </button>
           <button type="button" className="btn btn-danger" onClick={onDeleteProject} disabled={Boolean(busy)}>
             Delete project
@@ -205,6 +220,7 @@ export default function ProjectDetail() {
               <thead>
                 <tr>
                   <th scope="col">Name</th>
+                  <th scope="col">Priority</th>
                   <th scope="col">Request</th>
                   <th scope="col">Expects</th>
                   <th scope="col">Actions</th>
@@ -213,11 +229,21 @@ export default function ProjectDetail() {
               <tbody>
                 {testCases.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.name}</td>
                     <td>
-                      <span className="num">{c.method}</span> <span className="row-host">{c.url}</span>
+                      {c.name}
+                      {c.expectedResult && <p className="row-host">{c.expectedResult}</p>}
                     </td>
-                    <td className="num">{c.expectedStatus}</td>
+                    <td>{c.priority}</td>
+                    <td>
+                      {c.url ? (
+                        <>
+                          <span className="num">{c.method}</span> <span className="row-host">{c.url}</span>
+                        </>
+                      ) : (
+                        <span className="muted">Manual only</span>
+                      )}
+                    </td>
+                    <td className="num">{c.url ? c.expectedStatus : "–"}</td>
                     <td>
                       <button type="button" className="btn btn-quiet" onClick={() => setForm({ editing: c })}>
                         Edit
@@ -232,84 +258,13 @@ export default function ProjectDetail() {
             </table>
           </div>
         ) : (
-          !cases.loading && <p className="muted">No test cases yet. Add one, then use Run all.</p>
+          !cases.loading && <p className="muted">No test cases yet. Add one, then start a manual run or run automated checks.</p>
         )}
       </section>
 
-      <div className="detail-grid">
-        <section className="section" aria-labelledby="bugs-heading">
-          <div className="section-head">
-            <h2 id="bugs-heading">Bugs</h2>
-          </div>
-          <ErrorNote error={bugs.error} onRetry={bugs.reload} />
-          {bugs.data?.bugs.length ? (
-            <ul className="mini-incidents">
-              {bugs.data.bugs.map((b) => (
-                <li key={b.id}>
-                  <StatusBadge state={b.status === "open" ? "down" : "up"} label={b.status === "open" ? "Open" : "Resolved"} />
-                  <div>
-                    <p>{b.title}</p>
-                    {b.details && <p className="row-host">{b.details}</p>}
-                    <p className="row-host">Opened {formatDateTime(b.createdAt)}</p>
-                    <button type="button" className="btn btn-quiet" disabled={Boolean(busy)} onClick={() => onBug(b, b.status === "open" ? "resolved" : "open")}>
-                      {b.status === "open" ? "Mark resolved" : "Reopen"}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            !bugs.loading && <p className="muted">No bugs. A failing test case opens one automatically.</p>
-          )}
-        </section>
-
-        <section className="section" aria-labelledby="runs-heading">
-          <div className="section-head">
-            <h2 id="runs-heading">Runs</h2>
-          </div>
-          <ErrorNote error={runs.error} onRetry={runs.reload} />
-          {latest && (
-            <>
-              <p>
-                <StatusBadge state={latest.status === "passed" ? "up" : "down"} label={latest.status === "passed" ? "Passed" : "Failed"} />{" "}
-                <span className="muted">
-                  Latest run {formatAgo(latest.createdAt)}, {latest.passed} passed, {latest.failed} failed, {formatMs(latest.durationMs)}
-                </span>
-              </p>
-              <ul className="mini-incidents">
-                {latest.results.map((r) => (
-                  <li key={r.testCase}>
-                    <StatusBadge state={r.ok ? "up" : "down"} label={r.ok ? "Passed" : "Failed"} />
-                    <div>
-                      <p>{r.name}</p>
-                      <p className="row-host">
-                        {r.statusCode ? `${r.statusCode}, ` : ""}
-                        {formatMs(r.responseTimeMs)}
-                        {r.error ? `: ${r.error}` : ""}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {runs.data && runs.data.runs.length > 1 && (
-            <ul className="mini-incidents">
-              {runs.data.runs.slice(1).map((r) => (
-                <li key={r.id}>
-                  <StatusBadge state={r.status === "passed" ? "up" : "down"} label={r.status === "passed" ? "Passed" : "Failed"} />
-                  <div>
-                    <p className="row-host">
-                      {formatDateTime(r.createdAt)}, {r.passed} passed, {r.failed} failed
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          {!latest && !runs.loading && <p className="muted">No runs yet.</p>}
-        </section>
-      </div>
+      <RunSection projectId={id} runs={runs} caseCount={testCases.length} onChanged={refreshAll} onNotice={setNotice} />
+      <BugSection projectId={id} bugs={bugs} onChanged={refreshAll} onNotice={setNotice} />
+      <AnalyticsPanel projectId={id} projectName={p.name} refreshKey={refreshKey} />
     </div>
   );
 }

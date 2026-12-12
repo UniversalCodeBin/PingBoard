@@ -43,7 +43,7 @@ async function seed() {
     await Promise.all([Check, Incident, Monitor].map((model) => model.deleteMany({ owner: existing._id })));
     await existing.deleteOne();
   }
-  const user = await User.create({ email: DEMO_EMAIL, passwordHash: await bcrypt.hash(DEMO_PASSWORD, 12) });
+  const user = await User.create({ name: "Demo User", email: DEMO_EMAIL, passwordHash: await bcrypt.hash(DEMO_PASSWORD, 12) });
 
   const now = Date.now();
   const start = now - DAYS * 24 * HOUR;

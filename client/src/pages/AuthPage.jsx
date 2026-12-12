@@ -22,6 +22,7 @@ export default function AuthPage({ mode }) {
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
@@ -33,7 +34,7 @@ export default function AuthPage({ mode }) {
     setBusy(true);
     setError(null);
     try {
-      await (isLogin ? signIn : signUp)(email, password);
+      await (isLogin ? signIn(email, password) : signUp(name, email, password));
       navigate(location.state?.from ?? "/", { replace: true });
     } catch (err) {
       setError(err);
@@ -67,6 +68,21 @@ export default function AuthPage({ mode }) {
             <p className="note note-error" role="alert">
               {error.message}
             </p>
+          )}
+          {!isLogin && (
+            <Field label="Name" error={errors.name}>
+              {(props) => (
+                <input
+                  {...props}
+                  type="text"
+                  autoComplete="name"
+                  required
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              )}
+            </Field>
           )}
           <Field label="Email" error={errors.email}>
             {(props) => (

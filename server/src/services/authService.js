@@ -16,11 +16,11 @@ export function signToken(userId, tokenVersion = 0) {
   });
 }
 
-export async function registerUser(email, password) {
+export async function registerUser(name, email, password) {
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   let user;
   try {
-    user = await User.create({ email, passwordHash });
+    user = await User.create({ name, email, passwordHash });
   } catch (err) {
     if (err.code === 11000) throw new HttpError(409, "Email is already registered");
     throw err;

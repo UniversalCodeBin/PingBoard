@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { createProject, listProjects } from "../api/projects.js";
+import { createProject, getDashboard, listProjects } from "../api/projects.js";
 import Field, { fieldErrors } from "../components/Field.jsx";
 import { ErrorNote, Loading, Notice } from "../components/Feedback.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
-import { formatAgo } from "../format.js";
+import { formatAgo, formatPercent } from "../format.js";
 import { useResource } from "../hooks/useResource.js";
 
 function NewProject({ onCreated }) {
@@ -50,6 +50,7 @@ function NewProject({ onCreated }) {
 
 export default function Projects() {
   const projects = useResource(listProjects, "projects");
+  const overview = useResource(getDashboard, "projects-dashboard");
   const [notice, setNotice] = useState(null);
 
   return (
@@ -64,6 +65,35 @@ export default function Projects() {
         </div>
       </header>
       <Notice message={notice} />
+
+      {overview.data && overview.data.summary.projects > 0 && (
+        <dl className="stat-grid" aria-label="All projects">
+          <div className="stat">
+            <dt>Pass rate</dt>
+            <dd className="num">{formatPercent(overview.data.summary.passRate)}</dd>
+          </div>
+          <div className="stat">
+            <dt>Test cases</dt>
+            <dd className="num">{overview.data.summary.testCases}</dd>
+          </div>
+          <div className="stat">
+            <dt>Failed</dt>
+            <dd className="num">{overview.data.summary.failed}</dd>
+          </div>
+          <div className="stat">
+            <dt>Blocked</dt>
+            <dd className="num">{overview.data.summary.blocked}</dd>
+          </div>
+          <div className="stat">
+            <dt>Not run</dt>
+            <dd className="num">{overview.data.summary.notRun}</dd>
+          </div>
+          <div className="stat">
+            <dt>Open bugs</dt>
+            <dd className="num">{overview.data.summary.openBugs}</dd>
+          </div>
+        </dl>
+      )}
 
       {!projects.data &&
         (projects.loading ? <Loading label="Loading projects" /> : <ErrorNote error={projects.error} onRetry={projects.reload} />)}
@@ -100,6 +130,7 @@ export default function Projects() {
         onCreated={(project) => {
           setNotice(`${project.name} added.`);
           projects.reload();
+          overview.reload();
         }}
       />
     </div>
