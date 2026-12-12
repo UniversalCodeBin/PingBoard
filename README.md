@@ -2,7 +2,16 @@
 
 Self-hosted API uptime monitor. Register the HTTP endpoints you depend on, check them on a schedule, record status and response time, and get incidents opened and resolved automatically, with a dashboard for uptime, latency and open incidents.
 
-Stack: MongoDB (Mongoose), Express and Node.js (`server/`), React with Vite (`client/`).
+![Dashboard](docs/screenshots/dashboard.png)
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Database | MongoDB with Mongoose |
+| API | Node.js and Express 5, `express-validator`, JWT auth with bcrypt, Helmet, CORS, rate limiting |
+| Client | React 19 and Vite, React Router, plain CSS |
+| Tests | Jest, Supertest and in-memory MongoDB (server); Vitest, jsdom and Testing Library (client) |
 
 ## Features
 
@@ -12,7 +21,34 @@ Stack: MongoDB (Mongoose), Express and Node.js (`server/`), React with Vite (`cl
 - **Dashboard.** Fleet summary, a 3D orbit of your monitors, response-time charts, recent checks and an open-incident banner. It has light and dark themes, and every status shows a glyph and a word, not only a colour.
 - **CSV export** of a monitor's check history.
 - **Public status page.** You can share a read-only page at `/status/<slug>`, then rotate or turn off its link at any time.
+- **QA tracker.** Group saved HTTP test cases into projects, run them manually or together, and have bugs opened for failing cases and resolved when they pass again. Includes analytics and CSV export.
+- **Activity feed.** A per-user log of what changed, newest first.
+- **Sign out that revokes tokens.** Logging out invalidates every token issued so far.
 - **SSRF protection.** Private, loopback and metadata addresses are rejected when a monitor is saved and checked again before every request.
+
+## Screenshots
+
+| Monitors | Monitor detail |
+| --- | --- |
+| ![Monitors](docs/screenshots/monitors.png) | ![Monitor detail](docs/screenshots/monitor-detail.png) |
+
+| Incidents | Sign in |
+| --- | --- |
+| ![Incidents](docs/screenshots/incidents.png) | ![Sign in](docs/screenshots/login.png) |
+
+## Architecture
+
+```
+React client (Vite)  --/api (JSON, Bearer JWT)-->  Express API  -->  MongoDB
+                                                    |
+                                                    +-- scheduler (in the API process) --> checks your endpoints
+```
+
+- `client/src/`: `pages/` (routes), `components/`, `hooks/` (`useAuth`, `useResource`), `api/` (all HTTP calls, one place).
+- `server/src/`: layered as route, controller, service, model. Routes validate input with `express-validator`, controllers stay thin, business rules live in plain service functions in `services/`, and Mongoose models in `models/`.
+- The scheduler (`services/schedulerService.js`) runs inside the API process, requests each active monitor on its interval, stores a check, and opens or resolves incidents. Set `SCHEDULER_ENABLED=false` to turn it off.
+- Every user-owned query is scoped to the signed-in user, and another user's resource returns 404.
+- Auth is a bearer-header JWT (no cookies). Every error response is `{ "error": { "message", "details"? } }`.
 
 ## Quick start
 
@@ -43,6 +79,7 @@ Run from the project root.
 | `npm start --prefix server` | API for production |
 | `npm run seed --prefix server` | Load the demo account and history |
 | `npm test --prefix server` | Jest and Supertest against an in-memory MongoDB |
+| `npm test --prefix client` | Vitest component, form and API-client tests |
 | `npm run dev --prefix client` | Client dev server (http://localhost:5173), proxies `/api` to the API |
 | `npm run build --prefix client` | Production build into `client/dist` |
 | `npm run lint --prefix server`, `npm run lint --prefix client` | Lint |
@@ -96,6 +133,9 @@ curl -X POST http://localhost:5000/api/auth/register \
 curl -X POST http://localhost:5000/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com","password":"password123"}'
+
+# Sign out (204); revokes every token issued so far
+curl -X POST http://localhost:5000/api/auth/logout -H 'Authorization: Bearer <token>'
 
 # Current user (200 -> { user }); missing or invalid token returns 401
 curl http://localhost:5000/api/auth/me -H 'Authorization: Bearer <token>'
@@ -169,3 +209,34 @@ Requires auth; scoped to the caller's monitors.
 | `PUT /api/status-page` | yes | 200 enables the page; `{ "rotate": true }` issues a new slug |
 | `DELETE /api/status-page` | yes | 200 turns the page off |
 | `GET /api/public/status/:slug` | no | 200 `{ status }`: active monitors' names, state and 24 h uptime, plus open incidents; never URLs; 404 when unknown or turned off |
+
+## Activity API
+
+| Route | Success | Notes |
+| --- | --- | --- |
+| `GET /api/activity?limit=&before=` | 200 `{ activity }` | Newest first; `limit` 1 to 200, `before` an ISO date for paging |
+
+## QA API
+
+All routes are under `/api/projects`, require auth, and are scoped to the caller's projects.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /`, `GET /`, `GET /:id`, `PATCH /:id`, `DELETE /:id` | Projects |
+| `POST/GET /:id/test-cases`, `PATCH/DELETE /:id/test-cases/:caseId` | Saved HTTP test cases |
+| `POST/GET /:id/runs`, `GET /:id/runs/:runId` | Start and read runs |
+| `PATCH /:id/runs/:runId/results/:caseId` | Record `passed`, `failed` or `blocked` for a case in a manual run |
+| `POST /:id/runs/:runId/complete` | Finish a run; failing cases open bugs, passing cases resolve them |
+| `GET/POST /:id/bugs?status=`, `PATCH/DELETE /:id/bugs/:bugId` | Bugs |
+| `GET /analytics`, `GET /:id/analytics?from=&to=` | Fleet-wide and per-project analytics |
+| `GET /:id/export?type=cases\|runs\|bugs` | CSV download |
+
+## Testing
+
+`npm test --prefix server` and `npm test --prefix client` need no database or running servers; the server tests start their own in-memory MongoDB.
+
+## Deployment notes
+
+- Build the client with `npm run build --prefix client` and serve `client/dist` from any static host, with a fallback to `index.html` so routes like `/monitors` and `/status/<slug>` load.
+- Set `VITE_API_URL` at build time if the API is on another origin, and `CLIENT_ORIGIN` on the API to match.
+- Terminate HTTPS at your reverse proxy and set `TRUST_PROXY` to the number of proxies in front of the API.
