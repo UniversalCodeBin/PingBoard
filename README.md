@@ -4,38 +4,82 @@ Self-hosted API uptime monitor. Register the HTTP endpoints you depend on, check
 
 Stack: MongoDB (Mongoose), Express and Node.js (`server/`), React with Vite (`client/`).
 
+## Features
+
+- **Checks on a schedule.** Each active monitor is requested on its own interval (30 s to 24 h) with a timeout. Every result (status, response time, error) is stored for 30 days.
+- **Automatic incidents.** After 3 consecutive failures an incident opens. The next passing check resolves it and records how long it lasted. You can add notes to any incident.
+- **Stats.** Uptime %, average and p95 latency per monitor over 24 h, 7 d or 30 d.
+- **Dashboard.** Fleet summary, a 3D orbit of your monitors, response-time charts, recent checks and an open-incident banner. It has light and dark themes, and every status shows a glyph and a word, not only a colour.
+- **CSV export** of a monitor's check history.
+- **Public status page.** You can share a read-only page at `/status/<slug>`, then rotate or turn off its link at any time.
+- **SSRF protection.** Private, loopback and metadata addresses are rejected when a monitor is saved and checked again before every request.
+
+## Quick start
+
+Requires Node.js and a reachable MongoDB (local, Docker/Podman, or an Atlas free cluster).
+
+```bash
+# MongoDB in a container, if you don't have one running
+docker run -d --name pingboard-mongo -p 27017:27017 mongo:8
+
+cp server/.env.example server/.env   # set JWT_SECRET
+cp client/.env.example client/.env
+npm install --prefix server
+npm install --prefix client
+npm run seed --prefix server         # optional demo data
+npm run dev --prefix server          # http://localhost:5000
+npm run dev --prefix client          # http://localhost:5173
+```
+
+The seed creates `demo@pingboard.dev` / `pingboard-demo` with six monitors, a week of check history and a few incidents. It replaces that demo user's data each time it runs and leaves other users alone.
+
 ## Commands
 
 Run from the project root.
 
-- API dev server: `npm run dev --prefix server` (http://localhost:5000)
-- Client dev server: `npm run dev --prefix client` (http://localhost:5173)
-- API production start: `npm start --prefix server`
-- Client build: `npm run build --prefix client`
-- Lint: `npm run lint --prefix server` and `npm run lint --prefix client`
-- Health check: `GET /api/health`
+| Command | What it does |
+| --- | --- |
+| `npm run dev --prefix server` | API with reload on save (http://localhost:5000) |
+| `npm start --prefix server` | API for production |
+| `npm run seed --prefix server` | Load the demo account and history |
+| `npm test --prefix server` | Jest and Supertest against an in-memory MongoDB |
+| `npm run dev --prefix client` | Client dev server (http://localhost:5173), proxies `/api` to the API |
+| `npm run build --prefix client` | Production build into `client/dist` |
+| `npm run lint --prefix server`, `npm run lint --prefix client` | Lint |
 
-`client/` is not scaffolded yet, so the client commands do not exist yet.
+`GET /api/health` returns 200 `{ status: "ok", db: "up" }`, or 503 when MongoDB is unreachable.
 
-## Server setup
+## Configuration
 
-Requires Node.js and a reachable MongoDB (local, Docker, or an Atlas free cluster).
-
-```bash
-cd server
-npm install
-cp .env.example .env   # set MONGODB_URI and JWT_SECRET
-npm run dev
-```
+`server/.env`:
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `MONGODB_URI` | yes | | MongoDB connection string |
-| `JWT_SECRET` | yes | | Secret used to sign auth tokens |
+| `JWT_SECRET` | yes | | Secret used to sign auth tokens (32+ random characters) |
 | `JWT_EXPIRES_IN` | no | `7d` | Token lifetime |
 | `PORT` | no | `5000` | API port |
 | `CLIENT_ORIGIN` | no | `http://localhost:5173` | Origin allowed by CORS |
 | `NODE_ENV` | no | `development` | Runtime environment |
+| `CHECK_FAILURE_THRESHOLD` | no | `3` | Consecutive failures before an incident opens (1 to 20) |
+| `SCHEDULER_ENABLED` | no | `true` | Set to `false` to run the API without background checks |
+
+`client/.env`:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VITE_API_URL` | `/api` | API base URL; set a full URL when the API is served from another origin |
+
+## Rate limits
+
+| Scope | Limit |
+| --- | --- |
+| `/api/auth/*` | 20 requests per 15 minutes |
+| Other authenticated routes | 300 per minute |
+| `POST /api/monitors/:id/check` | 10 per minute |
+| `/api/public/status/:slug` | 60 per minute |
+
+Going over a limit returns 429 with the standard error shape.
 
 ## Auth API
 
@@ -88,10 +132,39 @@ Fields (numbers must be JSON integers, not strings):
 - A monitor URL is rejected with 400 (`details[0].field` is `url`) when its host is, or resolves to, a private, loopback, link-local, carrier-grade NAT, multicast or reserved address, or a cloud-metadata address such as `169.254.169.254`. This covers `localhost`, IPv6 (`::1`, `fc00::/7`, `fe80::/10`) and IPv4-mapped IPv6. A hostname is blocked if any of its DNS answers is blocked.
 - The check runs on create, and on edit when `url` changes. A hostname that does not resolve is accepted.
 - A user can own at most 20 monitors (paused ones count); creating more returns 409.
-- Limitation: the check is a snapshot at write time. The check engine must validate again right before each request (DNS can change after creation).
+- The check engine validates the resolved address again right before every request, so a DNS change after creation cannot reach a blocked address.
 
 ```bash
 curl -X POST http://localhost:5000/api/monitors \
   -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
   -d '{"name":"Orders API","url":"https://api.example.com/health"}'
 ```
+
+Monitor extras:
+
+| Route | Success | Notes |
+| --- | --- | --- |
+| `POST /api/monitors/:id/check` | 200 `{ result, monitor }` | Runs a check now |
+| `GET /api/monitors/:id/stats?range=24h\|7d\|30d` | 200 `{ stats }` | Uptime %, average and p95 latency, response-time series |
+| `GET /api/monitors/:id/checks?limit=&before=` | 200 `{ checks }` | Newest first; `limit` 1 to 500, `before` an ISO date for paging |
+| `GET /api/monitors/:id/checks.csv` | 200 `text/csv` | Full retained history as a download |
+
+## Incidents API
+
+Requires auth; scoped to the caller's monitors.
+
+| Route | Success | Notes |
+| --- | --- | --- |
+| `GET /api/incidents?status=&monitor=&limit=` | 200 `{ incidents }` | `status` is `ongoing` or `resolved`; `monitor` is a monitor id |
+| `GET /api/incidents/:id` | 200 `{ incident }` | 404 for another user's incident |
+| `POST /api/incidents/:id/notes` | 201 `{ incident }` | Body `{ "text": "..." }`, 1 to 1000 characters |
+
+## Dashboard and status page API
+
+| Route | Auth | Success |
+| --- | --- | --- |
+| `GET /api/dashboard` | yes | 200 fleet summary: counts by state, open incidents, per-monitor 24 h uptime |
+| `GET /api/status-page` | yes | 200 `{ statusPage }` (`enabled`, `slug`) |
+| `PUT /api/status-page` | yes | 200 enables the page; `{ "rotate": true }` issues a new slug |
+| `DELETE /api/status-page` | yes | 200 turns the page off |
+| `GET /api/public/status/:slug` | no | 200 `{ status }`: active monitors' names, state and 24 h uptime, plus open incidents; never URLs; 404 when unknown or turned off |

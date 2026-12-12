@@ -1,0 +1,53 @@
+import supertest from "supertest";
+import { clearDatabase, startTestApp, stopTestApp } from "./helpers.js";
+
+let request;
+
+beforeAll(async () => {
+  request = supertest(await startTestApp());
+});
+afterEach(clearDatabase);
+afterAll(stopTestApp);
+
+describe("auth API", () => {
+  test("registers, logs in and returns the current user", async () => {
+    const register = await request.post("/api/auth/register").send({ email: "A@Example.com", password: "password123" });
+    expect(register.status).toBe(201);
+    expect(register.body.user.email).toBe("a@example.com");
+    expect(register.body.user.passwordHash).toBeUndefined();
+
+    const login = await request.post("/api/auth/login").send({ email: "a@example.com", password: "password123" });
+    expect(login.status).toBe(200);
+
+    const me = await request.get("/api/auth/me").set("Authorization", `Bearer ${login.body.token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.user.email).toBe("a@example.com");
+  });
+
+  test("rejects a duplicate email and a wrong password", async () => {
+    await request.post("/api/auth/register").send({ email: "b@example.com", password: "password123" });
+    const dup = await request.post("/api/auth/register").send({ email: "b@example.com", password: "password123" });
+    expect(dup.status).toBe(409);
+    const bad = await request.post("/api/auth/login").send({ email: "b@example.com", password: "nope-nope" });
+    expect(bad.status).toBe(401);
+    expect(bad.body.error.message).toBeDefined();
+  });
+
+  test("validates input with the standard error shape", async () => {
+    const res = await request.post("/api/auth/register").send({ email: "not-an-email", password: "short" });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe("Validation failed");
+    expect(res.body.error.details.map((d) => d.field).sort()).toEqual(["email", "password"]);
+  });
+
+  test("requires a token on protected routes", async () => {
+    const res = await request.get("/api/monitors");
+    expect(res.status).toBe(401);
+  });
+
+  test("reports health", async () => {
+    const res = await request.get("/api/health");
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: "ok", db: "up" });
+  });
+});

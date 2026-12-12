@@ -1,8 +1,10 @@
 import Monitor from "../models/Monitor.js";
 import HttpError from "../utils/HttpError.js";
+import { deleteChecksForMonitor, runCheck } from "./checkService.js";
+import { deleteIncidentsForMonitor } from "./incidentService.js";
 import { assertPublicUrl } from "./ssrfService.js";
 
-const MAX_MONITORS_PER_USER = 20;
+export const MAX_MONITORS_PER_USER = 20;
 
 function notFound() {
   return new HttpError(404, "Monitor not found");
@@ -18,11 +20,11 @@ export async function createMonitor(ownerId, data) {
     throw new HttpError(409, `Monitor limit reached (${MAX_MONITORS_PER_USER} per user)`);
   }
   await assertPublicUrl(data.url);
-  return Monitor.create({ ...data, owner: ownerId });
+  return Monitor.create({ ...data, owner: ownerId, nextCheckAt: new Date() });
 }
 
 export function listMonitors(ownerId) {
-  return Monitor.find({ owner: ownerId }).sort({ createdAt: -1 });
+  return Monitor.find({ owner: ownerId }).sort({ createdAt: -1, _id: -1 });
 }
 
 export async function getMonitor(ownerId, id) {
@@ -31,18 +33,32 @@ export async function getMonitor(ownerId, id) {
 
 export async function updateMonitor(ownerId, id, data) {
   if (data.url !== undefined) await assertPublicUrl(data.url);
+  const set = { ...data };
+  // A new target, schedule or resume should be checked promptly rather than after the old interval.
+  if (data.url !== undefined || data.intervalSeconds !== undefined || data.active === true) {
+    set.nextCheckAt = new Date();
+  }
+  if (data.url !== undefined) set.consecutiveFailures = 0;
   const monitor = await Monitor.findOneAndUpdate(
     { _id: id, owner: ownerId },
-    { $set: data },
+    { $set: set },
     { returnDocument: "after", runValidators: true },
   );
   return orFail(monitor);
 }
 
 export async function deleteMonitor(ownerId, id) {
-  orFail(await Monitor.findOneAndDelete({ _id: id, owner: ownerId }));
+  const monitor = orFail(await Monitor.findOneAndDelete({ _id: id, owner: ownerId }));
+  await Promise.all([deleteChecksForMonitor(monitor._id), deleteIncidentsForMonitor(monitor._id)]);
 }
 
 export function setMonitorActive(ownerId, id, active) {
   return updateMonitor(ownerId, id, { active });
+}
+
+/** Runs one check immediately, outside the schedule. */
+export async function checkNow(ownerId, id) {
+  const monitor = await getMonitor(ownerId, id);
+  const result = await runCheck(monitor);
+  return { result, monitor: await getMonitor(ownerId, id) };
 }

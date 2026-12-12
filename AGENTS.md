@@ -57,16 +57,14 @@ Run each service from the project root with `--prefix`, or `cd` into the folder.
 - API production start: `npm start --prefix server`
 - Client build: `npm run build --prefix client`
 - Lint: `npm run lint --prefix server` and `npm run lint --prefix client`
+- Seed demo data: `npm run seed --prefix server` (demo@pingboard.dev / pingboard-demo)
+- Tests: `npm test --prefix server` (Jest, Supertest, in-memory MongoDB)
 - Health check: `GET /api/health`
 
 Environment variables are listed in `server/.env.example` and
 `client/.env.example`. Never commit a real `.env`.
 
-These scripts do not exist until the server and client are scaffolded in the first
-features. The server needs a reachable MongoDB (`MONGODB_URI`).
-
-Testing is opt-in. No unit test runner is installed yet. Run `/tests` to add one
-(Jest and Supertest, per the project plan) and update this section with the real
-`test` command; declaring it makes tests a gate for logic-bearing steps.
+The server needs a reachable MongoDB (`MONGODB_URI`) except for tests, which
+start their own in-memory instance. Tests are a gate for logic-bearing steps.
 
 Browser testing is also opt-in. Run `/tests browser` to add a browser harness.

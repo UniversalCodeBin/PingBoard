@@ -27,6 +27,8 @@ const blockList = new net.BlockList();
 for (const [address, prefix] of BLOCKED_V4) blockList.addSubnet(address, prefix, "ipv4");
 for (const [address, prefix] of BLOCKED_V6) blockList.addSubnet(address, prefix, "ipv6");
 
+const DNS_TIMEOUT_MS = 4000;
+
 // DNS failures that mean "this name has no address" (EINVAL: name or label too long); anything else is unexpected.
 const NO_ADDRESS_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "EINVAL"]);
 
@@ -64,15 +66,47 @@ export function isPublicAddress(ip) {
   return embedded === null || !blockList.check(embedded, "ipv4");
 }
 
+function lookupWithTimeout(hostname) {
+  let timer;
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error("DNS lookup timed out"), { code: "ETIMEOUT" })), DNS_TIMEOUT_MS);
+  });
+  return Promise.race([dns.lookup(hostname, { all: true, verbatim: true }), timeout]).finally(() =>
+    clearTimeout(timer),
+  );
+}
+
 async function resolveAddresses(hostname) {
   if (net.isIP(hostname)) return [hostname];
   try {
-    const results = await dns.lookup(hostname, { all: true, verbatim: true });
+    const results = await lookupWithTimeout(hostname);
     return results.map((r) => r.address);
   } catch (err) {
-    if (NO_ADDRESS_CODES.has(err.code)) return [];
+    if (NO_ADDRESS_CODES.has(err.code) || err.code === "ETIMEOUT") return [];
     throw err;
   }
+}
+
+/**
+ * A `lookup` for http.request that resolves the host and refuses to connect when any
+ * answer is non-public. Validating at connect time closes the DNS-rebinding gap between
+ * the write-time check and the actual request.
+ */
+export function safeLookup(hostname, options, callback) {
+  resolveAddresses(hostname.replace(/^\[|\]$/g, ""))
+    .then((addresses) => {
+      if (addresses.length === 0) {
+        return callback(Object.assign(new Error(`Could not resolve ${hostname}`), { code: "ENOTFOUND" }));
+      }
+      if (!addresses.every(isPublicAddress)) {
+        return callback(Object.assign(new Error("Blocked non-public address"), { code: "EBLOCKED" }));
+      }
+      const address = addresses[0];
+      const family = net.isIP(address);
+      if (options && options.all) return callback(null, [{ address, family }]);
+      callback(null, address, family);
+    })
+    .catch(callback);
 }
 
 /**

@@ -1,20 +1,21 @@
 import { Router } from "express";
-import { body } from "express-validator";
-import mongoose from "mongoose";
+import { body, query } from "express-validator";
 import * as monitorController from "../controllers/monitorController.js";
 import requireAuth from "../middleware/auth.js";
+import objectIdParam, { uriErrorAs404 } from "../middleware/objectIdParam.js";
+import { checkNowLimiter } from "../middleware/rateLimits.js";
 import validate from "../middleware/validate.js";
-import { METHODS } from "../models/Monitor.js";
-import HttpError from "../utils/HttpError.js";
+import { LIMITS, METHODS, NAME_MAX, URL_MAX } from "../models/Monitor.js";
+import { RANGES } from "../services/statsService.js";
 
-const NAME_MAX = 100;
-const URL_MAX = 2048;
+const NOT_FOUND = "Monitor not found";
 
 const isInteger = (value) => Number.isInteger(value);
 // Counts UTF-16 units like the schema's maxlength; validator's isLength counts code points and would let long emoji through.
 const lengthBetween = (min, max) => (value) => value.length >= min && value.length <= max;
 
-function intField(name, min, max) {
+function intField(name) {
+  const [min, max] = LIMITS[name];
   return body(name)
     .custom(isInteger)
     .withMessage(`${name} must be an integer`)
@@ -53,9 +54,9 @@ function fieldRules({ requireNameAndUrl }) {
       .toUpperCase()
       .isIn(METHODS)
       .withMessage(`method must be one of ${METHODS.join(", ")}`),
-    intField("expectedStatus", 100, 599),
-    intField("intervalSeconds", 30, 86400),
-    intField("timeoutMs", 1000, 30000),
+    intField("expectedStatus"),
+    intField("intervalSeconds"),
+    intField("timeoutMs"),
   ].map(markOptional);
   return [...(requireNameAndUrl ? nameAndUrl : nameAndUrl.map(markOptional)), ...rest];
 }
@@ -63,14 +64,18 @@ function fieldRules({ requireNameAndUrl }) {
 const createRules = fieldRules({ requireNameAndUrl: true });
 const updateRules = fieldRules({ requireNameAndUrl: false });
 
+const statsRules = [
+  query("range").optional().isIn(Object.keys(RANGES)).withMessage(`range must be one of ${Object.keys(RANGES).join(", ")}`),
+];
+const checksRules = [
+  query("limit").optional().isInt({ min: 1, max: 500 }).withMessage("limit must be between 1 and 500").toInt(),
+  query("before").optional().isISO8601().withMessage("before must be an ISO 8601 date").toDate(),
+];
+
 const router = Router();
 
 router.use(requireAuth);
-
-router.param("id", (req, res, next, id) => {
-  if (!mongoose.isValidObjectId(id)) return next(new HttpError(404, "Monitor not found"));
-  next();
-});
+objectIdParam(router, NOT_FOUND);
 
 router.post("/", createRules, validate, monitorController.create);
 router.get("/", monitorController.list);
@@ -79,10 +84,12 @@ router.patch("/:id", updateRules, validate, monitorController.update);
 router.delete("/:id", monitorController.remove);
 router.post("/:id/pause", monitorController.pause);
 router.post("/:id/resume", monitorController.resume);
+router.post("/:id/check", checkNowLimiter, monitorController.checkNow);
+router.get("/:id/stats", statsRules, validate, monitorController.stats);
+router.get("/:id/checks", checksRules, validate, monitorController.checks);
+router.get("/:id/checks.csv", monitorController.checksCsv);
 
 // The router rejects undecodable ids (e.g. "%zz") before router.param runs.
-router.use((err, req, res, next) => {
-  next(err instanceof URIError ? new HttpError(404, "Monitor not found") : err);
-});
+router.use(uriErrorAs404(NOT_FOUND));
 
 export default router;
