@@ -10,6 +10,8 @@ import Incidents from "./pages/Incidents.jsx";
 import MonitorForm from "./pages/MonitorForm.jsx";
 import Monitors from "./pages/Monitors.jsx";
 import NotFound from "./pages/NotFound.jsx";
+import ProjectDetail from "./pages/ProjectDetail.jsx";
+import Projects from "./pages/Projects.jsx";
 import PublicStatus from "./pages/PublicStatus.jsx";
 import StatusPageSettings from "./pages/StatusPageSettings.jsx";
 
@@ -43,6 +45,8 @@ export default function App() {
           <Route path="monitors/:id" element={<Suspense fallback={<Loading label="Loading monitor" />}><MonitorDetail /></Suspense>} />
           <Route path="monitors/:id/edit" element={<MonitorForm />} />
           <Route path="incidents" element={<Incidents />} />
+          <Route path="projects" element={<Projects />} />
+          <Route path="projects/:id" element={<ProjectDetail />} />
           <Route path="activity" element={<Activity />} />
           <Route path="status-page" element={<StatusPageSettings />} />
         </Route>

@@ -1713,3 +1713,25 @@ select:focus-visible {
   color: var(--muted, inherit);
   white-space: nowrap;
 }
+
+.project-list {
+  list-style: none;
+  margin: 0 0 var(--space-6, 1.5rem);
+  padding: 0;
+}
+
+.project-row {
+  display: grid;
+  grid-template-columns: 2fr 1.4fr 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line, currentColor);
+}
+
+@media (max-width: 720px) {
+  .project-row {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+}
