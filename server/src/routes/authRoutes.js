@@ -35,6 +35,7 @@ const router = Router();
 
 router.post("/register", registerRules, validate, authController.register);
 router.post("/login", loginRules, validate, authController.login);
+router.post("/logout", requireAuth, authController.logout);
 router.get("/me", requireAuth, authController.me);
 
 export default router;

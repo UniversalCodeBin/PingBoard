@@ -24,6 +24,21 @@ describe("auth API", () => {
     expect(me.body.user.email).toBe("a@example.com");
   });
 
+  test("logout invalidates the token that was used", async () => {
+    const { body } = await request.post("/api/auth/register").send({ email: "c@example.com", password: "password123" });
+    const auth = { Authorization: `Bearer ${body.token}` };
+    expect((await request.post("/api/auth/logout").set(auth)).status).toBe(204);
+    expect((await request.get("/api/auth/me").set(auth)).status).toBe(401);
+    const login = await request.post("/api/auth/login").send({ email: "c@example.com", password: "password123" });
+    expect((await request.get("/api/auth/me").set("Authorization", `Bearer ${login.body.token}`)).status).toBe(200);
+  });
+
+  test("rejects non-string query params", async () => {
+    const { body } = await request.post("/api/auth/register").send({ email: "d@example.com", password: "password123" });
+    const res = await request.get("/api/incidents?status=open&status=resolved").set("Authorization", `Bearer ${body.token}`);
+    expect(res.status).toBe(400);
+  });
+
   test("rejects a duplicate email and a wrong password", async () => {
     await request.post("/api/auth/register").send({ email: "b@example.com", password: "password123" });
     const dup = await request.post("/api/auth/register").send({ email: "b@example.com", password: "password123" });

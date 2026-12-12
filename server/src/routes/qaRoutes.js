@@ -54,7 +54,7 @@ const caseRules = (required) => [
 ];
 
 const bugStatusRule = [body("status").isIn(BUG_STATUSES).withMessage(`status must be one of ${BUG_STATUSES.join(", ")}`)];
-const bugFilterRule = [query("status").optional().isIn(BUG_STATUSES).withMessage(`status must be one of ${BUG_STATUSES.join(", ")}`)];
+const bugFilterRule = [query("status").optional().isString().withMessage("status must be a string").bail().isIn(BUG_STATUSES).withMessage(`status must be one of ${BUG_STATUSES.join(", ")}`)];
 
 const router = Router();
 

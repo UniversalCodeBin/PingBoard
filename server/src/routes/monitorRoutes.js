@@ -65,7 +65,7 @@ const createRules = fieldRules({ requireNameAndUrl: true });
 const updateRules = fieldRules({ requireNameAndUrl: false });
 
 const statsRules = [
-  query("range").optional().isIn(Object.keys(RANGES)).withMessage(`range must be one of ${Object.keys(RANGES).join(", ")}`),
+  query("range").optional().isString().withMessage("range must be a string").bail().isIn(Object.keys(RANGES)).withMessage(`range must be one of ${Object.keys(RANGES).join(", ")}`),
 ];
 const checksRules = [
   query("limit").optional().isInt({ min: 1, max: 500 }).withMessage("limit must be between 1 and 500").toInt(),

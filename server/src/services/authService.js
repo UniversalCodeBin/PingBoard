@@ -8,8 +8,8 @@ const BCRYPT_COST = 12;
 // Compared against when the email is unknown so timing does not reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync("pingboard-dummy-password", BCRYPT_COST);
 
-export function signToken(userId) {
-  return jwt.sign({}, config.jwtSecret, {
+export function signToken(userId, tokenVersion = 0) {
+  return jwt.sign({ tv: tokenVersion }, config.jwtSecret, {
     algorithm: "HS256",
     subject: userId,
     expiresIn: config.jwtExpiresIn,
@@ -29,10 +29,15 @@ export async function registerUser(email, password) {
 }
 
 export async function loginUser(email, password) {
-  const user = await User.findOne({ email }).select("+passwordHash");
+  const user = await User.findOne({ email }).select("+passwordHash +tokenVersion");
   const matches = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
   if (!user || !matches) throw new HttpError(401, "Invalid email or password");
-  return { token: signToken(user.id), user };
+  return { token: signToken(user.id, user.tokenVersion), user };
+}
+
+// Bumping tokenVersion makes every token issued so far fail requireAuth.
+export async function logoutUser(userId) {
+  await User.updateOne({ _id: userId }, { $inc: { tokenVersion: 1 } });
 }
 
 export function getUserById(id) {

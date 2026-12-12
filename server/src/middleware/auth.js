@@ -18,9 +18,8 @@ export default async function requireAuth(req, res, next) {
     throw new HttpError(401, INVALID_TOKEN);
   }
 
-  if (!mongoose.isValidObjectId(payload.sub) || !(await User.exists({ _id: payload.sub }))) {
-    throw new HttpError(401, INVALID_TOKEN);
-  }
+  const user = mongoose.isValidObjectId(payload.sub) ? await User.findById(payload.sub).select("+tokenVersion") : null;
+  if (!user || (payload.tv ?? 0) !== (user.tokenVersion ?? 0)) throw new HttpError(401, INVALID_TOKEN);
   req.user = { id: payload.sub };
   next();
 }

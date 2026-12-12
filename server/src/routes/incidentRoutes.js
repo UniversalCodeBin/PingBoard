@@ -9,8 +9,8 @@ import { INCIDENT_STATUSES, NOTE_MAX } from "../models/Incident.js";
 const NOT_FOUND = "Incident not found";
 
 const listRules = [
-  query("status").optional().isIn(INCIDENT_STATUSES).withMessage(`status must be one of ${INCIDENT_STATUSES.join(", ")}`),
-  query("monitor").optional().isMongoId().withMessage("monitor must be a monitor id"),
+  query("status").optional().isString().withMessage("status must be a string").bail().isIn(INCIDENT_STATUSES).withMessage(`status must be one of ${INCIDENT_STATUSES.join(", ")}`),
+  query("monitor").optional().isString().withMessage("monitor must be a string").bail().isMongoId().withMessage("monitor must be a monitor id"),
   query("limit").optional().isInt({ min: 1, max: 500 }).withMessage("limit must be between 1 and 500").toInt(),
 ];
 

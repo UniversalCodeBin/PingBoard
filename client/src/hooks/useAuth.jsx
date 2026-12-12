@@ -8,20 +8,25 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(() => !tokenStore.get());
 
-  const signOut = useCallback(() => {
+  const clearSession = useCallback(() => {
     tokenStore.set(null);
     setUser(null);
   }, []);
 
+  const signOut = useCallback(() => {
+    authApi.logout().catch(() => {});
+    clearSession();
+  }, [clearSession]);
+
   useEffect(() => {
-    setUnauthorizedHandler(signOut);
+    setUnauthorizedHandler(clearSession);
     if (!tokenStore.get()) return;
     authApi
       .me()
       .then(({ user: current }) => setUser(current))
-      .catch(signOut)
+      .catch(clearSession)
       .finally(() => setReady(true));
-  }, [signOut]);
+  }, [clearSession]);
 
   const value = useMemo(() => {
     const accept = ({ token, user: next }) => {
