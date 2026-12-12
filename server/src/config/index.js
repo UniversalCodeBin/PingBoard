@@ -34,6 +34,13 @@ if (!Number.isInteger(failureThreshold) || failureThreshold < 1 || failureThresh
   fail("CHECK_FAILURE_THRESHOLD must be an integer between 1 and 20");
 }
 
+// Number of reverse proxies in front of the API. Express then reads the client IP from X-Forwarded-For,
+// which rate limiting depends on. Leave 0 when clients connect directly, or anyone could spoof their IP.
+const trustProxy = Number(process.env.TRUST_PROXY || 0);
+if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 10) {
+  fail("TRUST_PROXY must be the number of proxies in front of the API, an integer between 0 and 10");
+}
+
 const config = Object.freeze({
   env: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT) || 5000,
@@ -43,6 +50,7 @@ const config = Object.freeze({
   clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
   failureThreshold,
   schedulerEnabled: process.env.SCHEDULER_ENABLED !== "false",
+  trustProxy,
 });
 
 export default config;

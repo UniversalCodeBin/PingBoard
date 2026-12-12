@@ -61,6 +61,7 @@ Run from the project root.
 | `PORT` | no | `5000` | API port |
 | `CLIENT_ORIGIN` | no | `http://localhost:5173` | Origin allowed by CORS |
 | `NODE_ENV` | no | `development` | Runtime environment |
+| `TRUST_PROXY` | no | `0` | Number of reverse proxies in front of the API (1 behind a single nginx, Caddy or load balancer). Rate limits use the client IP, so set this when deploying behind a proxy. Setting it higher than your real number of proxies lets clients spoof their IP |
 | `CHECK_FAILURE_THRESHOLD` | no | `3` | Consecutive failures before an incident opens (1 to 20) |
 | `SCHEDULER_ENABLED` | no | `true` | Set to `false` to run the API without background checks |
 

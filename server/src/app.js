@@ -7,6 +7,8 @@ import routes from "./routes/index.js";
 
 const app = express();
 
+app.set("trust proxy", config.trustProxy);
+
 app.use(helmet());
 app.use(cors({ origin: config.clientOrigin }));
 app.use(express.json());
