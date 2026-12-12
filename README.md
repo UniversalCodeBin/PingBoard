@@ -38,15 +38,9 @@ Self-hosted API uptime monitor. Register the HTTP endpoints you depend on, check
 
 ## Architecture
 
-![PingBoard system architecture: React client, Express API, scheduler, MongoDB and monitored endpoints](docs/media/launchcheck_architecture_github.png)
-
 https://github.com/user-attachments/assets/c82679ea-04c9-4b04-8239-04c9818084ae
 
-```
-React client (Vite)  --/api (JSON, Bearer JWT)-->  Express API  -->  MongoDB
-                                                    |
-                                                    +-- scheduler (in the API process) --> checks your endpoints
-```
+![PingBoard system architecture: React client, Express API, scheduler, MongoDB and monitored endpoints](docs/media/launchcheck_architecture_github.png)
 
 - `client/src/`: `pages/` (routes), `components/`, `hooks/` (`useAuth`, `useResource`), `api/` (all HTTP calls, one place).
 - `server/src/`: layered as route, controller, service, model. Routes validate input with `express-validator`, controllers stay thin, business rules live in plain service functions in `services/`, and Mongoose models in `models/`.
