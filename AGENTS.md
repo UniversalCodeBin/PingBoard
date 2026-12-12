@@ -52,6 +52,7 @@ and installed dependencies before adding machinery.
 
 Run each service from the project root with `--prefix`, or `cd` into the folder.
 
+- API and client together: `npm run dev` (from the project root)
 - API dev server: `npm run dev --prefix server` (http://localhost:5000)
 - Client dev server: `npm run dev --prefix client` (http://localhost:5173)
 - API production start: `npm start --prefix server`

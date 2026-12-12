@@ -27,8 +27,7 @@ cp client/.env.example client/.env
 npm install --prefix server
 npm install --prefix client
 npm run seed --prefix server         # optional demo data
-npm run dev --prefix server          # http://localhost:5000
-npm run dev --prefix client          # http://localhost:5173
+npm run dev                          # API on :5000 and client on :5173; Ctrl+C stops both
 ```
 
 The seed creates `demo@pingboard.dev` / `pingboard-demo` with six monitors, a week of check history and a few incidents. It replaces that demo user's data each time it runs and leaves other users alone.
@@ -39,6 +38,7 @@ Run from the project root.
 
 | Command | What it does |
 | --- | --- |
+| `npm run dev` | API and client together; Ctrl+C stops both |
 | `npm run dev --prefix server` | API with reload on save (http://localhost:5000) |
 | `npm start --prefix server` | API for production |
 | `npm run seed --prefix server` | Load the demo account and history |
@@ -129,7 +129,7 @@ Fields (numbers must be JSON integers, not strings):
 
 ### URL safety and limits
 
-- A monitor URL is rejected with 400 (`details[0].field` is `url`) when its host is, or resolves to, a private, loopback, link-local, carrier-grade NAT, multicast or reserved address, or a cloud-metadata address such as `169.254.169.254`. This covers `localhost`, IPv6 (`::1`, `fc00::/7`, `fe80::/10`) and IPv4-mapped IPv6. A hostname is blocked if any of its DNS answers is blocked.
+- A monitor URL is rejected with 400 (`details[0].field` is `url`) when its host is, or resolves to, a private, loopback, link-local, carrier-grade NAT, multicast or reserved address, or a cloud-metadata address such as `169.254.169.254`. This covers `localhost`, `*.localhost`, `*.internal`, IPv6 (`::1`, `fc00::/7`, `fe80::/10`), IPv4-mapped IPv6 and encoded IPv4 forms such as `http://2130706433` or `http://127.1`. A hostname is blocked if any of its DNS answers is blocked. URLs with credentials (`user:pass@host`) and non-standard ports below 1024 (anything except 80 and 443) are rejected too.
 - The check runs on create, and on edit when `url` changes. A hostname that does not resolve is accepted.
 - A user can own at most 20 monitors (paused ones count); creating more returns 409.
 - The check engine validates the resolved address again right before every request, so a DNS change after creation cannot reach a blocked address.
