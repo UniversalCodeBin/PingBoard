@@ -38,6 +38,12 @@ Self-hosted API uptime monitor. Register the HTTP endpoints you depend on, check
 
 ## Architecture
 
+![PingBoard system architecture: React client, Express API, scheduler, MongoDB and monitored endpoints](docs/media/launchcheck_architecture_github.png)
+
+[![PingBoard launch video (50 s). Click to play.](docs/media/pingboard-launch.jpg)](docs/media/pingboard-launch.mp4)
+
+*Launch video, 50 s. Click the image to open the MP4.*
+
 ```
 React client (Vite)  --/api (JSON, Bearer JWT)-->  Express API  -->  MongoDB
                                                     |
@@ -52,7 +58,7 @@ React client (Vite)  --/api (JSON, Bearer JWT)-->  Express API  -->  MongoDB
 
 ## Quick start
 
-Requires Node.js and a reachable MongoDB (local, Docker/Podman, or an Atlas free cluster).
+Requires Node.js and a reachable MongoDB 7.0 or later (local, Docker/Podman, or an Atlas free cluster).
 
 ```bash
 # MongoDB in a container, if you don't have one running
@@ -234,6 +240,19 @@ All routes are under `/api/projects`, require auth, and are scoped to the caller
 ## Testing
 
 `npm test --prefix server` and `npm test --prefix client` need no database or running servers; the server tests start their own in-memory MongoDB.
+
+## Known limitations
+
+- **One API instance.** The scheduler runs inside the API process. Running more than one API instance checks every monitor once per instance.
+- **MongoDB 7.0 or later.** The stats query uses `$percentile` for p95 latency.
+- **No redirects.** Checks do not follow redirects, so a monitor that answers with a 3xx is recorded with that status. This is deliberate: it stops a public URL from bouncing the checker to a private address.
+- **Unresolvable hostnames accepted on save.** A hostname that does not resolve when a monitor is saved is accepted. It is checked again on every request, and private addresses are always refused at connect time.
+- **Fixed per-user cap.** Each user can create at most 20 monitors. The limit is not configurable, and two simultaneous create requests can both pass the cap check.
+- **API shape.** Monitors are updated with `PATCH /:id`, and paused or resumed with `POST /:id/pause` and `/resume`. There is no `PUT`.
+- **No browser end-to-end tests.** The client is covered by unit tests and the build only.
+- **No license yet.** See [Launch checks](docs/launch-checks.md).
+
+More detail: [launch checks](docs/launch-checks.md) and the [Code0 activity log](docs/code0-activity.md).
 
 ## Deployment notes
 
