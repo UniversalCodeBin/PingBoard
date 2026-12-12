@@ -250,9 +250,12 @@ All routes are under `/api/projects`, require auth, and are scoped to the caller
 - **Fixed per-user cap.** Each user can create at most 20 monitors. The limit is not configurable, and two simultaneous create requests can both pass the cap check.
 - **API shape.** Monitors are updated with `PATCH /:id`, and paused or resumed with `POST /:id/pause` and `/resume`. There is no `PUT`.
 - **No browser end-to-end tests.** The client is covered by unit tests and the build only.
-- **No license yet.** See [Launch checks](docs/launch-checks.md).
 
 More detail: [launch checks](docs/launch-checks.md) and the [Code0 activity log](docs/code0-activity.md).
+
+## License
+
+[MIT](LICENSE)
 
 ## Deployment notes
 

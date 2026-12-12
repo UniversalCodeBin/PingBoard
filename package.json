@@ -3,5 +3,6 @@
   "private": true,
   "scripts": {
     "dev": "npm run dev --prefix server & npm run dev --prefix client; wait"
-  }
+  },
+  "license": "MIT"
 }

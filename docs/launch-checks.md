@@ -7,7 +7,7 @@ Results of the pre-launch checklist, run on 2026-12-12 against commit `7d3e95f` 
 | Known limitations | Pass | Added a `## Known limitations` section to the README (see below). Before this, the README had none. |
 | Git history | Pass | 14 commits from 2026-12-11 to 2026-12-12, each with a descriptive conventional message (`feat:`, `fix:`, `test:`, `docs:`). |
 | No secrets in repository | Pass | Searched the working tree and the full history (`git log --all -p`). Details below. |
-| LICENSE | N/A | No `LICENSE` file. No license has been chosen yet, so the code is "all rights reserved" by default. |
+| LICENSE | Pass | MIT license added in `LICENSE`, and linked from the README. |
 | Documentation consistency | Pass | Every README command maps to an existing npm script, and the environment variables match the code. Details below. |
 | Clean installation | Pass | A fresh clone from GitHub was installed and started using only the README steps. Details below. |
 
